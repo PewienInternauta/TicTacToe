@@ -1,0 +1,2 @@
+class TileSetError(Exception):
+    pass
