@@ -46,15 +46,24 @@ class TicTacToe(TileState):
     \nHas methods:
     checkWinner()
     """
-    def __init__(self, size=3) -> None:
+    def __init__(self, size=3, nest=False) -> None:
         """
-        Creates instance of TicTacToe.
-        Raises ValueError for sizes smaller than 2
+        Creates instance of TicTacToe, with a list of TileState objects.
+        When nest is toggled, the list contains TicTacToe objects.
+        \nAccepts int values for "size" (default: 3),
+        and for boolean "nest" (default: False).
+        \nRaises ValueError for sizes smaller than 2.
+        Raises TypeError for values of inappropriate types.
         """
-        super().__init__()
+        if not isinstance(size, int) or not isinstance(nest, bool):
+            raise TypeError
         if size < 2:
             raise ValueError
-        self.tiles = [TileState() for _ in range(size*size)]
+        super().__init__()
+        if nest:
+            self.tiles = [TicTacToe() for _ in range(size*size)]
+        else:
+            self.tiles = [TileState() for _ in range(size*size)]
         self._size = size
 
     def checkWinner(self):

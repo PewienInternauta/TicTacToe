@@ -136,3 +136,13 @@ def test_TicTacToe_typical():
     board.tiles[6].setState(True)
     assert board.checkWinner()
     assert board.state()
+
+
+def test_TicTacToe_nest():
+    board = TicTacToe(nest=True)
+    for map in board.tiles:
+        assert map.state() is None
+        for tile in map.tiles:
+            assert tile.state() is None
+    board.tiles[0].tiles[1].setState(True)
+    assert board.tiles[0].tiles[1].state()
