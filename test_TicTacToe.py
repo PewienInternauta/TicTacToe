@@ -34,6 +34,17 @@ def test_TileState_setState_again():
         tile.setState(True)
 
 
+def test_TileState_parent():
+    board = TicTacToe()
+    tile = TileState(board)
+    assert tile._parent == board
+
+
+def test_TileState_parent_incorrect_type():
+    with pytest.raises(TypeError):
+        TileState(9)
+
+
 def test_TicTacToe_creator():
     board = TicTacToe()
     assert board.state() is None
@@ -123,6 +134,13 @@ def test_TicTacToe_checkWinner_vertical_big():
     for index in range(5):
         board.tiles[index*5].setState(True)
     assert board.checkWinner()
+
+
+def test_TicTacToe_checkWinner_automatic():
+    board = TicTacToe()
+    for index in range(3):
+        board.tiles[index*3].setState(False)
+    assert board.state() is False
 
 
 def test_TicTacToe_typical():
