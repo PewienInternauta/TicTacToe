@@ -3,6 +3,7 @@ from errors import (
     TileSetError,
     StateTypeError
 )
+from random import choice
 
 
 class TileState:
@@ -66,11 +67,11 @@ class TicTacToe(TileState):
         if size < 2:
             raise ValueError("Size cannot be smaller than 2.")
         if nest:
-            self._tiles = [TicTacToe() for _ in range(size*size)]
+            self.tiles = [TicTacToe() for _ in range(size*size)]
         else:
-            self._tiles = [TileState() for _ in range(size*size)]
+            self.tiles = [TileState() for _ in range(size*size)]
         self._size = size
-        self.moves = [tile for tile in self._tiles]
+        self.moves = [tile for tile in self.tiles]
 
     def checkWinner(self) -> bool:
         """
@@ -83,18 +84,18 @@ class TicTacToe(TileState):
         size = self._size
         for index in range(size):
             # horizontal check
-            values = [self._tiles[size*index+shift].state() for shift in range(size)]
+            values = [self.tiles[size*index+shift].state() for shift in range(size)]
             if values[0] is not None and values.count(values[0]) == size:
                 self.setState(values[0])
             # vertical check
-            values = [self._tiles[index+shift*size].state() for shift in range(size)]
+            values = [self.tiles[index+shift*size].state() for shift in range(size)]
             if values[0] is not None and values.count(values[0]) == size:
                 self.setState(values[0])
         # diagonal check
-        values = [self._tiles[shift*(size+1)].state() for shift in range(size)]
+        values = [self.tiles[shift*(size+1)].state() for shift in range(size)]
         if values[0] is not None and values.count(values[0]) == size:
             self.setState(values[0])
-        values = [self._tiles[size-1+shift*(size-1)].state() for shift in range(size)]
+        values = [self.tiles[size-1+shift*(size-1)].state() for shift in range(size)]
         if values[0] is not None and values.count(values[0]) == size:
             self.setState(values[0])
         return self.state()
@@ -103,14 +104,15 @@ class TicTacToe(TileState):
         """
         Based on a list of indexes sets a tile state to a given value,
         and runs checkWinner(). Returns the state of the object.
+        Clears possible moves when assigning value to the object.
         Raises TileIndexError for index values different from {0,1,...,8}.
         """
         if indexes is not None and len(indexes) > 0:
             index = indexes.pop(0)
             if not isinstance(index, int) or index < 0 or index > 8:
                 raise TileIndexError
-            tile = self._tiles[index]
-            if not isinstance(tile, TicTacToe):
+            tile = self.tiles[index]
+            if type(tile) == TileState:
                 state = tile.setState(value)
             else:
                 state = tile.setState(value, indexes)
@@ -119,4 +121,98 @@ class TicTacToe(TileState):
             return self.checkWinner()
         else:
             state = super().setState(value)
+            self.moves.clear()
             return state
+
+
+class TerminalInterface:
+    """
+    Class TerminalInterface. Contains attributes:
+    :param board: Current game board
+    :type board: TicTacToe
+    :param name: Players name (defaults to Player1)
+    :type name: String
+    :param exit: Flag to forfeit the game.
+    :type exit: Boolean
+    \nHas methods:
+    chooseMove()
+    """
+    def __init__(self, board: TicTacToe, name="Player1") -> None:
+        """
+        Creates instance of TerminalInterface, with a board,
+        a name (default: Player1), and an exit flag set to False.
+        """
+        self._board = board
+        self.name = name
+        self.exit = False
+
+    def chooseMove(self) -> list:
+        """
+        Runs drawBoard().
+        Gets input via terminal. Runs _checkMove() to ensure it's valid.
+        Loops until a valid input is given.
+        """
+        indexes = []
+        self._drawBoard()
+        while len(indexes) == 0:
+            string = input("Choose your tile: ")
+            if string.lower() == "exit":
+                self.exit = True
+                return None
+            for character in string:
+                if character.isdigit() and character != "9":
+                    indexes.append(int(character))
+            if not self._checkMove(indexes):
+                indexes.clear()
+        return indexes
+
+    def _checkMove(self, indexes: list) -> bool:
+        """
+        Checks whether a given list of indexes
+        leads to a TileState object on the board.
+        """
+        board = self._board
+        for index in indexes:
+            tile = board.tiles[index]
+            if tile in board.moves:
+                board = tile
+            else:
+                return False
+            if type(board) == TileState:
+                return True
+
+    def _drawBoard(self) -> None:
+        board = self._board
+        for row in range(3):
+            row1 = []
+            row2 = []
+            row3 = []
+            for column in range(3):
+                row1.extend(board.tiles[row*3+column].tiles[:3])
+                row2.extend(board.tiles[row*3+column].tiles[3:6])
+                row3.extend(board.tiles[row*3+column].tiles[6:])
+            self._drawRow(row1)
+            self._drawRow(row2)
+            self._drawRow(row3)
+            if row != 2:
+                print("----------------------")
+
+    def _drawRow(self, row: list):
+        line = ""
+        iteration = 0
+        for tile in row:
+            if iteration == 3 or iteration == 6:
+                line += "||"
+            if tile.state() is True:
+                line += "()"
+            elif tile.state() is False:
+                line += "><"
+            else:
+                line += "  "
+            iteration += 1
+        print(line)
+
+
+class AI:
+    def chooseMove(self) -> list:
+        pass
