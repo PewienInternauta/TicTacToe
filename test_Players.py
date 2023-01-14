@@ -12,7 +12,7 @@ def test_TerimanlInterface_default():
     board = TicTacToe()
     player = TerminalInterface(board)
     assert player._board == board
-    assert player.name == "Player1"
+    assert player.name == "Player"
 
 
 def test_TerminalInterface_invalid_board():

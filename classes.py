@@ -39,11 +39,11 @@ class TileState:
         StateTypeError when given a non-boolean value.
         """
         if not isinstance(value, bool):
-            raise StateTypeError
+            raise StateTypeError(value)
         if self._state is None:
             self._state = value
         else:
-            raise TileSetError
+            raise TileSetError(self._state)
         return self.state()
 
 
@@ -70,10 +70,10 @@ class TicTacToe(TileState):
         TypeError for values of inappropriate types.
         """
         super().__init__()
-        if not isinstance(size, int) or not isinstance(nest, bool):
-            raise TypeError("Size has to be an int, nest has to be a boolean.")
-        if size < 2:
-            raise SizeError
+        if not isinstance(nest, bool):
+            raise TypeError("Nest has to be a boolean.")
+        if not isinstance(size, int) or size < 2:
+            raise SizeError(size)
         if nest:
             self.tiles = [TicTacToe(size) for _ in range(size*size)]
         else:
@@ -122,7 +122,7 @@ class TicTacToe(TileState):
             index = indexes.pop(0)
             size = self._size * self._size
             if not isinstance(index, int) or index not in range(0, size):
-                raise TileIndexError
+                raise TileIndexError(index)
             tile = self.tiles[index]
             if type(tile) == TileState:
                 state = tile.setState(value)
@@ -148,34 +148,83 @@ class TicTacToe(TileState):
             return True
 
 
-class TerminalInterface:
+class Game(TileState):
     """
-    Class TerminalInterface. Contains attributes:
+    Class Game, inherits from TileState. Contains attributes:
+    :param board: Game board
+    :type board: TicTacToe
+    :param player1: Player1
+    :type player1: Player
+    :param player2: Player2
+    :type player2: Player
+    :param turn: Player1's turn
+    :type turn: Boolean
+    """
+    def __init__(self) -> None:
+        """
+        Creates an instance of Game.
+        """
+        super().__init__()
+        self.board = TicTacToe(nest=True)
+        name = input("What's your name? ")
+        self.player1 = TerminalInterface(self.board, name)
+        self.player2 = AI(self.board)
+        self.turn = True
+        forced = None
+        while len(self.board.moves) > 0:
+            if self.turn:
+                move = self.player1.chooseMove(forced)
+            else:
+                move = self.player2.chooseMove(forced)
+            if self.player1.exit or self.player2.exit:
+                break
+            forced = move[1]
+            self.board.setState(self.turn, move)
+            if not self.board.isMoveIndexValid(forced):
+                forced = None
+            self.turn = not self.turn
+        self.setState(self.board.state())
+
+
+class Player:
+    """
+    Interface Player. Contains attributes:
     :param board: Current game board
     :type board: TicTacToe
-    :param name: Players name (defaults to Player1)
+    :param name: Players name
     :type name: String
     :param exit: Flag to forfeit the game.
     :type exit: Boolean
-    \nHas methods:
+    """
+    def __init__(self, board: TicTacToe, name: str) -> None:
+        if not isinstance((board), TicTacToe):
+            raise InvalidBoardError(board)
+        if type(name) != str:
+            raise InvalidNameError(name)
+        self._board = board
+        self.name = name
+        self.exit = False
+
+    def chooseMove(self) -> list:
+        pass
+
+
+class TerminalInterface(Player):
+    """
+    Class TerminalInterface, inherits from Player.
+    \nImplements method:
     chooseMove()
     """
-    def __init__(self, board: TicTacToe, name="Player1") -> None:
+    def __init__(self, board: TicTacToe, name="Player") -> None:
         """
         Creates instance of TerminalInterface, with a board,
-        a name (default: Player1), and an exit flag set to False.
+        a name (default: Player), and an exit flag set to False.
         \nRaises:
         InvalidBoardError for a board that isn't TicTacToe,
         InvalidNameError for a name that isn't a String
         """
-        if type(board) != TicTacToe:
-            raise InvalidBoardError
-        if type(name) != str:
-            raise InvalidNameError
-        self._board = board
+        super().__init__(board, name)
         self._maxIndex = self._board._size * self._board._size - 1
-        self.name = name
-        self.exit = False
 
     def chooseMove(self, forced: int = None) -> list:
         """
@@ -275,14 +324,12 @@ class TerminalInterface:
         print(line)
 
 
-class AI:
+class AI(Player):
     """
-    Class AI. Contains attributes:
-    :param board: Current game board
-    :type board: TicTacToe
+    Class AI, inherits from Player. Contains additional attributes:
     :param difficulty: AIs difficulty level (defaults to 0)
     :type difficulty: Integer
-    \nHas methods:
+    \nImplements method:
     chooseMove()
     """
     def __init__(self, board: TicTacToe, difficulty: int = 0) -> None:
@@ -293,11 +340,9 @@ class AI:
         InvalidDifficultyError for a difficulty that isn't an Integer,
         or if it's not contained in [0,1]
         """
-        if type(board) != TicTacToe:
-            raise InvalidBoardError
+        super().__init__(board, "AI")
         if type(difficulty) != int or difficulty not in range(0, 2):
-            raise InvalidDifficultyError
-        self._board = board
+            raise InvalidDifficultyError(difficulty)
         self._difficulty = difficulty
 
     def chooseMove(self, forced: int = None) -> list:
@@ -307,7 +352,7 @@ class AI:
         And returns a list of indexes.
         """
         if forced is not None and type(forced) != int:
-            raise TileIndexError
+            raise TileIndexError(forced)
         if self._difficulty == 0:
             return self._randomMove(forced)
 
