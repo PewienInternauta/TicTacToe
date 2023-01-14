@@ -5,11 +5,20 @@ def main():
     board = TicTacToe(nest=True)
     name = input("What's your name? ")
     interface = TerminalInterface(board, name)
-    # player2 = AI(board)
+    player2 = AI(board)
+    playersTurn = True
+    forced = None
     while len(board.moves) > 0 and not interface.exit:
-        move = interface.chooseMove()
+        if playersTurn:
+            move = interface.chooseMove(forced)
+        else:
+            move = player2.chooseMove(forced)
         if move is not None:
-            board.setState(True, move)
+            forced = move[1]
+            board.setState(playersTurn, move)
+            if not board.isMoveIndexValid(forced):
+                forced = None
+        playersTurn = not playersTurn
     if board.state() is True:
         print(f"{interface.name} won!")
     elif board.state() is False or interface.exit:

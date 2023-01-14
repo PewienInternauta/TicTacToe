@@ -1,8 +1,9 @@
-from classes import TileState, TicTacToe, TerminalInterface
+from classes import TileState, TicTacToe
 from errors import (
     TileSetError,
     StateTypeError,
-    TileIndexError
+    TileIndexError,
+    SizeError
     )
 import pytest
 
@@ -53,7 +54,7 @@ def test_TicTacToe_big_map():
 
 
 def test_TicTacToe_too_small():
-    with pytest.raises(ValueError):
+    with pytest.raises(SizeError):
         TicTacToe(-1)
 
 
@@ -266,90 +267,3 @@ def test_TicTacToe_moves_nested():
         board.setState(True, [0, index])
     assert board.tiles[0]
     assert board.tiles[0] not in board.moves
-
-
-def test_TerminalInterface_name():
-    board = TicTacToe()
-    player = TerminalInterface(board, "Kazik")
-    assert player.name == "Kazik"
-
-
-def test_TerminalInterface_checkMove():
-    board = TicTacToe()
-    player = TerminalInterface(board)
-    assert player._checkMove([1])
-
-
-def test_TerminalInterface_checkMove_false():
-    board = TicTacToe()
-    player = TerminalInterface(board)
-    assert player._checkMove([1])
-    board.setState(True, [1])
-    assert not player._checkMove([1])
-
-
-def test_TerminalInterface_checkMove_nested():
-    board = TicTacToe(nest=True)
-    player = TerminalInterface(board)
-    assert player._checkMove([1, 4])
-    board.setState(True, [1, 4])
-    assert not player._checkMove([1, 4])
-
-
-def test_TerminalInterface_checkMove_nested_false():
-    board = TicTacToe(nest=True)
-    player = TerminalInterface(board)
-    assert player._checkMove([1, 4])
-    board.setState(True, [1])
-    assert not player._checkMove([1, 4])
-    assert not player._checkMove([1])
-
-
-def test_TerminalInterface_checkMove_too_many_indexes():
-    board = TicTacToe()
-    player = TerminalInterface(board)
-    assert player._checkMove([1, 5, 2])
-    board.setState(True, [1])
-    assert not player._checkMove([1, 5, 2])
-
-
-def test_TerminalInterface_chooseMove(monkeypatch):
-    monkeypatch.setattr("builtins.input", lambda _: "1")
-    board = TicTacToe()
-    player = TerminalInterface(board)
-    assert player.chooseMove() == [1]
-
-
-def test_TerminalInterface_chooseMove_spaces(monkeypatch):
-    monkeypatch.setattr("builtins.input", lambda _: "    1")
-    board = TicTacToe()
-    player = TerminalInterface(board)
-    assert player.chooseMove() == [1]
-
-
-def test_TerminalInterface_chooseMove_junk(monkeypatch):
-    monkeypatch.setattr("builtins.input", lambda _: "asd&& @1y^")
-    board = TicTacToe()
-    player = TerminalInterface(board)
-    assert player.chooseMove() == [1]
-
-
-def test_TerminalInterface_chooseMove_multiple(monkeypatch):
-    monkeypatch.setattr("builtins.input", lambda _: "11 2")
-    board = TicTacToe()
-    player = TerminalInterface(board)
-    assert player.chooseMove() == [1, 1, 2]
-
-
-def test_TerminalInterface_chooseMove_multiple_junk(monkeypatch):
-    monkeypatch.setattr("builtins.input", lambda _: "dfs 1%#5# w@3")
-    board = TicTacToe()
-    player = TerminalInterface(board)
-    assert player.chooseMove() == [1, 5, 3]
-
-
-def test_TerminalInterface_chooseMove_multiple_nine(monkeypatch):
-    monkeypatch.setattr("builtins.input", lambda _: "dfs 19%#5# w@3")
-    board = TicTacToe()
-    player = TerminalInterface(board)
-    assert player.chooseMove() == [1, 5, 3]
