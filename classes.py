@@ -38,7 +38,7 @@ class TileState:
         TileSetError if the tile already has a value,
         StateTypeError when given a non-boolean value.
         """
-        if not isinstance(value, bool):
+        if not isinstance(value, bool) and value is not None:
             raise StateTypeError(value)
         if self._state is None:
             self._state = value
@@ -183,7 +183,12 @@ class Game(TileState):
             if not self.board.isMoveIndexValid(forced):
                 forced = None
             self.turn = not self.turn
-        self.setState(self.board.state())
+        if self.player1.exit:
+            self.setState(False)
+        elif self.player2.exit:
+            self.setState(True)
+        else:
+            self.setState(self.board.state())
 
 
 class Player:

@@ -22,7 +22,13 @@ def test_TileState_setState_true():
 def test_TileState_setState_false():
     tile = TileState()
     tile.setState(False)
-    assert not tile.state()
+    assert tile.state() is False
+
+
+def test_TileState_setState_None():
+    tile = TileState()
+    tile.setState(None)
+    assert tile.state() is None
 
 
 def test_TileState_setState_invalid_type():
@@ -59,7 +65,7 @@ def test_TicTacToe_too_small():
 
 
 def test_TicTacToe_size_wrong_type():
-    with pytest.raises(TypeError):
+    with pytest.raises(SizeError):
         TicTacToe("5")
 
 
