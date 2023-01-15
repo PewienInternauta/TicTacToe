@@ -301,3 +301,20 @@ def test_TicTacToe_moves_nested():
         board.setState(True, [0, index])
     assert board.tiles[0]
     assert board.tiles[0] not in board.moves
+
+
+def test_TicTacToe_tie():
+    board = TicTacToe(nest=True)
+    assert len(board.moves) == 9
+    for segment in board.tiles:
+        segment.setState(True, [0])
+        segment.setState(True, [1])
+        segment.setState(False, [2])
+        segment.setState(False, [3])
+        segment.setState(False, [4])
+        segment.setState(True, [5])
+        segment.setState(True, [6])
+        segment.setState(False, [7])
+    for index in range(9):
+        board.setState(True, [index, 8])
+    assert len(board.moves) == 0

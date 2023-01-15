@@ -91,22 +91,23 @@ class TicTacToe(TileState):
         if self.state() is not None:
             return self.state()
         size = self._size
+        tiles = self.tiles
         for index in range(size):
             # horizontal check
-            values = [self.tiles[size*index+shift].state() for shift in range(size)]
-            if values[0] is not None and values.count(values[0]) == size:
-                return self.setState(values[0])
+            states = [tiles[size*index+shift].state() for shift in range(size)]
+            if states[0] is not None and states.count(states[0]) == size:
+                return self.setState(states[0])
             # vertical check
-            values = [self.tiles[index+shift*size].state() for shift in range(size)]
-            if values[0] is not None and values.count(values[0]) == size:
-                return self.setState(values[0])
+            states = [tiles[index+shift*size].state() for shift in range(size)]
+            if states[0] is not None and states.count(states[0]) == size:
+                return self.setState(states[0])
         # diagonal check
-        values = [self.tiles[shift*(size+1)].state() for shift in range(size)]
-        if values[0] is not None and values.count(values[0]) == size:
-            return self.setState(values[0])
-        values = [self.tiles[size-1+shift*(size-1)].state() for shift in range(size)]
-        if values[0] is not None and values.count(values[0]) == size:
-            return self.setState(values[0])
+        states = [tiles[shift*(size+1)].state() for shift in range(size)]
+        if states[0] is not None and states.count(states[0]) == size:
+            return self.setState(states[0])
+        states = [tiles[size-1+shift*(size-1)].state() for shift in range(size)]
+        if states[0] is not None and states.count(states[0]) == size:
+            return self.setState(states[0])
         return None
 
     def setState(self, value: bool, indexes: list = None) -> bool:
@@ -128,7 +129,8 @@ class TicTacToe(TileState):
                 state = tile.setState(value)
             else:
                 state = tile.setState(value, indexes)
-            if state is not None:
+            if state is not None or (isinstance(tile, TicTacToe) and
+                                     len(tile.moves) == 0):
                 self.moves.remove(tile)
             return self.checkWinner()
         else:
@@ -148,49 +150,6 @@ class TicTacToe(TileState):
             return True
 
 
-class Game(TileState):
-    """
-    Class Game, inherits from TileState. Contains attributes:
-    :param board: Game board
-    :type board: TicTacToe
-    :param player1: Player1
-    :type player1: Player
-    :param player2: Player2
-    :type player2: Player
-    :param turn: Player1's turn
-    :type turn: Boolean
-    """
-    def __init__(self) -> None:
-        """
-        Creates an instance of Game.
-        """
-        super().__init__()
-        self.board = TicTacToe(nest=True)
-        name = input("What's your name? ")
-        self.player1 = TerminalInterface(self.board, name)
-        self.player2 = AI(self.board)
-        self.turn = True
-        forced = None
-        while len(self.board.moves) > 0:
-            if self.turn:
-                move = self.player1.chooseMove(forced)
-            else:
-                move = self.player2.chooseMove(forced)
-            if self.player1.exit or self.player2.exit:
-                break
-            forced = move[1]
-            self.board.setState(self.turn, move)
-            if not self.board.isMoveIndexValid(forced):
-                forced = None
-            self.turn = not self.turn
-        if self.player1.exit:
-            self.setState(False)
-        elif self.player2.exit:
-            self.setState(True)
-        else:
-            self.setState(self.board.state())
-
-
 class Player:
     """
     Interface Player. Contains attributes:
@@ -200,8 +159,10 @@ class Player:
     :type name: String
     :param exit: Flag to forfeit the game.
     :type exit: Boolean
+    :param value: Players mark value
+    :type value: Boolean
     """
-    def __init__(self, board: TicTacToe, name: str) -> None:
+    def __init__(self, board: TicTacToe, name: str, value: bool) -> None:
         if not isinstance((board), TicTacToe):
             raise InvalidBoardError(board)
         if type(name) != str:
@@ -209,6 +170,7 @@ class Player:
         self._board = board
         self.name = name
         self.exit = False
+        self.value = value
 
     def chooseMove(self) -> list:
         pass
@@ -220,7 +182,8 @@ class TerminalInterface(Player):
     \nImplements method:
     chooseMove()
     """
-    def __init__(self, board: TicTacToe, name="Player") -> None:
+    def __init__(self, board: TicTacToe, name="Player",
+                 value: bool = True) -> None:
         """
         Creates instance of TerminalInterface, with a board,
         a name (default: Player), and an exit flag set to False.
@@ -228,7 +191,7 @@ class TerminalInterface(Player):
         InvalidBoardError for a board that isn't TicTacToe,
         InvalidNameError for a name that isn't a String
         """
-        super().__init__(board, name)
+        super().__init__(board, name, value)
         self._maxIndex = self._board._size * self._board._size - 1
 
     def chooseMove(self, forced: int = None) -> list:
@@ -262,7 +225,7 @@ class TerminalInterface(Player):
             text = "segment"
         else:
             text = "tile"
-        tile = input(f"Select a {text} [1-{self._maxIndex + 1}]: ")
+        tile = input(f"{self.name} select a {text} [1-{self._maxIndex + 1}]: ")
         try:
             if tile.strip().lower() == "exit":
                 self.exit = True
@@ -278,8 +241,7 @@ class TerminalInterface(Player):
 
     def _drawBoard(self) -> None:
         """
-        Prints the whole board on the terminal
-        Needs changes
+        Prints the whole board on the terminal.
         """
         board = self._board
         for row in range(3):
@@ -323,7 +285,8 @@ class AI(Player):
     \nImplements method:
     chooseMove()
     """
-    def __init__(self, board: TicTacToe, difficulty: int = 0) -> None:
+    def __init__(self, board: TicTacToe, name: str = "AI",
+                 value: bool = False, difficulty: int = 0) -> None:
         """
         Creates instance of AI, with a board and a difficulty.
         \nRaises:
@@ -331,8 +294,8 @@ class AI(Player):
         InvalidDifficultyError for a difficulty that isn't an Integer,
         or if it's not contained in [0,1]
         """
-        self._difficulties = [0]
-        super().__init__(board, "AI")
+        self._difficulties = [0, 1]
+        super().__init__(board, name, value)
         if type(difficulty) != int or difficulty not in self._difficulties:
             raise InvalidDifficultyError(difficulty, self._difficulties)
         self._difficulty = difficulty
@@ -341,6 +304,7 @@ class AI(Player):
         """
         Depending on the difficulty set runs:
         \n0: randomMove()
+        \n1: bestMove()
         And returns a list of indexes.
         """
         if forced is not None and type(forced) != int:
@@ -348,6 +312,8 @@ class AI(Player):
             raise TileIndexError(forced, maxIndex)
         if self._difficulty == 0:
             return self._randomMove(forced)
+        if self._difficulty == 1:
+            return self._bestMove(forced)
 
     def _randomMove(self, forced: int = None) -> list:
         """
@@ -363,3 +329,203 @@ class AI(Player):
             indexes.append(tile.tiles.index(chosenTile))
             tile = chosenTile
         return indexes
+
+    def _winningMoves(self, board: TicTacToe, value: bool) -> list:
+        """
+        Returns a list of tile indexes that lead to a win for a given value.
+        """
+        if not isinstance(board, TicTacToe):
+            raise InvalidBoardError(board)
+        size = board._size
+        tiles = board.tiles
+        winningMoves = []
+        for index in range(size):
+            # horizontal check
+            states = [tiles[size*index+shift].state() for shift in range(size)]
+            if states.count(value) == size - 1 and states.count(None) == 1:
+                stateIndex = states.index(None)
+                boardIndex = size * index + stateIndex
+                if boardIndex not in winningMoves:
+                    winningMoves.append(boardIndex)
+            # vertical check
+            states = [tiles[index+size*shift].state() for shift in range(size)]
+            if states.count(value) == size - 1 and states.count(None) == 1:
+                stateIndex = states.index(None)
+                boardIndex = index + size * stateIndex
+                if boardIndex not in winningMoves:
+                    winningMoves.append(boardIndex)
+        # diagonal check
+        states = [tiles[shift*(size+1)].state() for shift in range(size)]
+        if states.count(value) == size - 1 and states.count(None) == 1:
+            stateIndex = states.index(None)
+            boardIndex = stateIndex * (size + 1)
+            if boardIndex not in winningMoves:
+                winningMoves.append(boardIndex)
+        states = [tiles[size-1+shift*(size-1)].state() for shift in range(size)]
+        if states.count(value) == size - 1 and states.count(None) == 1:
+            stateIndex = states.index(None)
+            boardIndex = size - 1 + stateIndex * (size - 1)
+            if boardIndex not in winningMoves:
+                winningMoves.append(boardIndex)
+        winningMoves.sort()
+        return winningMoves
+
+    def _bestMove(self, forced: int = None) -> list:
+        """
+        Generates two indexes for a best* move, when two or more moves
+        appear to be equally good, chooses one at random.
+        """
+        def _updateCombinations(value: bool):
+            # updates dictionaries
+            for segment in self._board.moves:
+                segmentIndex = self._board.tiles.index(segment)
+                # tiles that give a win on the segment
+                winning = self._winningMoves(segment, value)
+                if len(winning) > 0:
+                    if (segmentIndex in winSegmentsAI or
+                       segmentIndex in winSegmentsOpponent):
+                        # insta win (take or block)
+                        return [segmentIndex, choice(winning)]
+                    # combinations of indexes that lead to a win in a segment
+                    allWinPairs.update({segmentIndex: winning})
+                    bestWinningAI = _makeItHard(winning)
+                    if bestWinningAI is not None:
+                        # prefered combinations of indexes
+                        bestWinPairs.update({segmentIndex: bestWinningAI})
+
+        def _makeItHard(winningTiles: list) -> int:
+            # checks which index on the list won't allow the opponent to
+            # secure / block another segment
+            tile = None
+            for index in winningTiles:
+                if (index not in winSegmentsAI and
+                   index not in winSegmentsOpponent):
+                    tile = index
+                    break
+            return tile
+
+        def _choose(pairs: dict):
+            # chooses a pair indexes from a dictionary of index:[indexes]
+            keys = [key for key in pairs.keys()]
+            key = choice(keys)
+            if type(pairs[key]) == int:
+                return [key, pairs[key]]
+            return [key, choice(pairs[key])]
+
+        # segments that that lead to a general win
+        winSegmentsAI = self._winningMoves(self._board, self.value)
+        winSegmentsOpponent = self._winningMoves(self._board, not self.value)
+        if forced is None:
+            allWinPairs = {}
+            bestWinPairs = {}
+            win = _updateCombinations(self.value)
+            if win is not None:
+                return win
+            for segment in winSegmentsOpponent:
+                # quick block on opponents insta win
+                block = self._winningMoves(self._board.tiles[segment],
+                                           not self.value)
+                if len(block) > 0:
+                    return [segment, choice(block)]
+            if len(bestWinPairs) > 0:
+                # if a prefered combination exists, choose it
+                return _choose(bestWinPairs)
+            elif len(allWinPairs) > 0:
+                # if any winning combination exists, choose it
+                return _choose(allWinPairs)
+            else:
+                # ai cannot win a segment => check blocking possibilities
+                _updateCombinations(not self.value)
+                if len(bestWinPairs) > 0:
+                    # if a prefered combination exists, choose it
+                    return _choose(bestWinPairs)
+                elif len(allWinPairs) > 0:
+                    # if any winning combination exists, choose it
+                    return _choose(allWinPairs)
+                else:
+                    chosenSegment = choice(self._board.moves)
+                    return [chosenSegment, choice(chosenSegment.moves)]
+        else:
+            segment = self._board.tiles[forced]
+            # gets a list of winning tiles for ai
+            winningAI = self._winningMoves(segment, self.value)
+            if len(winningAI) > 0:
+                index = _makeItHard(winningAI)
+                if index is None:
+                    # if none are found chooses a random winning tile
+                    index = choice(winningAI)
+            else:
+                winningOpponent = self._winningMoves(segment, not self.value)
+                if len(winningOpponent) > 0:
+                    index = _makeItHard(winningOpponent)
+                    if index is None:
+                        # if none are found chooses a random winning tile
+                        index = choice(winningOpponent)
+                else:
+                    tile = choice(self._board.tiles[forced].moves)
+                    index = self._board.tiles[forced].tiles.index(tile)
+            return [forced, index]
+
+
+class Game(TileState):
+    """
+    Class Game, inherits from TileState. Contains attributes:
+    :param board: Game board
+    :type board: TicTacToe
+    :param player1: Player1
+    :type player1: Player
+    :param player2: Player2
+    :type player2: Player
+    :param turn: Player1's turn
+    :type turn: Boolean
+    """
+    def __init__(self) -> None:
+        """
+        Creates an instance of Game.
+        """
+        super().__init__()
+        self.board = TicTacToe(nest=True)
+        self.turn = True
+        self.player1 = self._setup(self.turn)
+        self.player2 = self._setup(not self.turn)
+        forced = None
+        while len(self.board.moves) > 0:
+            if self.turn:
+                move = self.player1.chooseMove(forced)
+            else:
+                move = self.player2.chooseMove(forced)
+            if self.player1.exit or self.player2.exit:
+                break
+            forced = move[1]
+            self.board.setState(self.turn, move)
+            if not self.board.isMoveIndexValid(forced):
+                forced = None
+            self.turn = not self.turn
+        self.player1._drawBoard()
+        if self.player1.exit:
+            self.setState(False)
+        elif self.player2.exit:
+            self.setState(True)
+        else:
+            self.setState(self.board.state())
+
+    def _setup(self, turn: bool) -> Player:
+        """
+        Creates both players based input from the terminal.
+        """
+        text = "Select Player2:\n2:Player\n1:Smart AI\n0:Random AI\n"
+        if turn:
+            setting = "2"
+        else:
+            setting = input(text)
+        try:
+            digit = int(setting)
+            if digit == 2:
+                name = input("What's your name? ")
+                return TerminalInterface(self.board, name, turn)
+            elif digit == 1 or digit == 0:
+                return AI(self.board, value=turn, difficulty=digit)
+            else:
+                return self._setup(turn)
+        except ValueError:
+            return self._setup(turn)
