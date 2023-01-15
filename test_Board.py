@@ -212,6 +212,34 @@ def test_TicTacToe_setState_too_many_indexes():
     assert board.tiles[1] not in board.moves
 
 
+def test_TicTacToe_setState_nested_1():
+    board = TicTacToe(nest=True)
+    for outer in range(3):
+        assert board.tiles[outer].state() is None
+        assert board.state() is None
+        for index in range(3):
+            assert board.tiles[outer].tiles[index].state() is None
+            assert board.tiles[outer].state() is None
+            board.setState(True, [outer, index])
+            assert board.tiles[outer].tiles[index].state() is True
+        assert board.tiles[outer].state() is True
+    assert board.state() is True
+
+
+def test_TicTacToe_setState_nested_2():
+    board = TicTacToe(nest=True)
+    for outer in range(3, 6):
+        assert board.tiles[outer].state() is None
+        assert board.state() is None
+        for index in range(3, 6):
+            assert board.tiles[outer].tiles[index].state() is None
+            assert board.tiles[outer].state() is None
+            board.setState(True, [outer, index])
+            assert board.tiles[outer].tiles[index].state() is True
+        assert board.tiles[outer].state() is True
+    assert board.state() is True
+
+
 def test_TicTacToe_checkWinner_automatic():
     board = TicTacToe()
     for index in range(3):

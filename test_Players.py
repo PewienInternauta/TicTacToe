@@ -33,21 +33,6 @@ def test_TerminalInterface_name():
     assert player.name == "Kazik"
 
 
-def test_TerminalInterface_getSegment_valid(monkeypatch):
-    monkeypatch.setattr("builtins.input", lambda _: "3")
-    board = TicTacToe()
-    player = TerminalInterface(board)
-    assert player._getSegment() == 3
-
-
-def test_TerminalInterface_getSegment_exit(monkeypatch):
-    monkeypatch.setattr("builtins.input", lambda _: "exit")
-    board = TicTacToe()
-    player = TerminalInterface(board)
-    assert player._getSegment() is None
-    assert player.exit is True
-
-
 def test_TerminalInterface_getTile_valid(monkeypatch):
     monkeypatch.setattr("builtins.input", lambda _: "3")
     board = TicTacToe()

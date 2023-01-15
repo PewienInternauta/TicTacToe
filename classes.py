@@ -43,7 +43,7 @@ class TileState:
         if self._state is None:
             self._state = value
         else:
-            raise TileSetError(self._state)
+            raise TileSetError(value, self._state)
         return self.state()
 
 
@@ -95,19 +95,19 @@ class TicTacToe(TileState):
             # horizontal check
             values = [self.tiles[size*index+shift].state() for shift in range(size)]
             if values[0] is not None and values.count(values[0]) == size:
-                self.setState(values[0])
+                return self.setState(values[0])
             # vertical check
             values = [self.tiles[index+shift*size].state() for shift in range(size)]
             if values[0] is not None and values.count(values[0]) == size:
-                self.setState(values[0])
+                return self.setState(values[0])
         # diagonal check
         values = [self.tiles[shift*(size+1)].state() for shift in range(size)]
         if values[0] is not None and values.count(values[0]) == size:
-            self.setState(values[0])
+            return self.setState(values[0])
         values = [self.tiles[size-1+shift*(size-1)].state() for shift in range(size)]
         if values[0] is not None and values.count(values[0]) == size:
-            self.setState(values[0])
-        return self.state()
+            return self.setState(values[0])
+        return None
 
     def setState(self, value: bool, indexes: list = None) -> bool:
         """
@@ -116,13 +116,13 @@ class TicTacToe(TileState):
         assigning value to the object.
         \nReturns the state of the object.
         \nRaises:
-        TileIndexError for index values different from {0,1,...,8}.
+        TileIndexError for invalid index values.
         """
         if indexes is not None and len(indexes) > 0:
             index = indexes.pop(0)
             size = self._size * self._size
             if not isinstance(index, int) or index not in range(0, size):
-                raise TileIndexError(index)
+                raise TileIndexError(index, size - 1)
             tile = self.tiles[index]
             if type(tile) == TileState:
                 state = tile.setState(value)
@@ -237,13 +237,13 @@ class TerminalInterface(Player):
         \nReturns a list of indexes for a valid move.
         """
         if forced is not None and not self._board.isMoveIndexValid(forced):
-            raise TileIndexError
+            raise TileIndexError(forced, self._maxIndex)
         self._drawBoard()
         if forced is not None:
-            print(f"You have to play in segment nr. {forced}")
+            print(f"You have to play in segment nr. {forced + 1}")
             segment = forced
         else:
-            segment = self._getSegment()
+            segment = self._getTile(self._board)
         if self.exit:
             return None
         if self._board.nest:
@@ -254,16 +254,20 @@ class TerminalInterface(Player):
 
     def _getTile(self, segment: TicTacToe):
         """
-        Gets a tile index for a valid move.
+        Gets a tile or segment index for a valid move.
         """
         if not isinstance(segment, TicTacToe):
-            raise InvalidBoardError
-        tile = input(f"Select a tile [0-{self._maxIndex}]: ")
+            raise InvalidBoardError(segment)
+        if segment == self._board:
+            text = "segment"
+        else:
+            text = "tile"
+        tile = input(f"Select a {text} [1-{self._maxIndex + 1}]: ")
         try:
             if tile.strip().lower() == "exit":
                 self.exit = True
                 return None
-            index = int(tile)
+            index = int(tile) - 1
             if not segment.isMoveIndexValid(index):
                 print("This move isn't possible")
             else:
@@ -271,24 +275,6 @@ class TerminalInterface(Player):
             return self._getTile(segment)
         except ValueError:
             return self._getTile(segment)
-
-    def _getSegment(self) -> int:
-        """
-        Gets a segment index for a valid move.
-        """
-        segment = input(f"Select a segment [0-{self._maxIndex}]: ")
-        try:
-            if segment.strip().lower() == "exit":
-                self.exit = True
-                return None
-            index = int(segment)
-            if not self._board.isMoveIndexValid(index):
-                print("This move isn't possible")
-            else:
-                return index
-            return self._getSegment()
-        except ValueError:
-            return self._getSegment()
 
     def _drawBoard(self) -> None:
         """
@@ -345,9 +331,10 @@ class AI(Player):
         InvalidDifficultyError for a difficulty that isn't an Integer,
         or if it's not contained in [0,1]
         """
+        self._difficulties = [0]
         super().__init__(board, "AI")
-        if type(difficulty) != int or difficulty not in range(0, 2):
-            raise InvalidDifficultyError(difficulty)
+        if type(difficulty) != int or difficulty not in self._difficulties:
+            raise InvalidDifficultyError(difficulty, self._difficulties)
         self._difficulty = difficulty
 
     def chooseMove(self, forced: int = None) -> list:
@@ -357,7 +344,8 @@ class AI(Player):
         And returns a list of indexes.
         """
         if forced is not None and type(forced) != int:
-            raise TileIndexError(forced)
+            maxIndex = self._board._size * self._board._size - 1
+            raise TileIndexError(forced, maxIndex)
         if self._difficulty == 0:
             return self._randomMove(forced)
 
