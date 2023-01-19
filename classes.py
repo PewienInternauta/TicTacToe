@@ -375,15 +375,17 @@ class AI(Player):
         Generates two indexes for a best* move, when two or more moves
         appear to be equally good, chooses one at random.
         """
+        tiles = self._board.tiles
+
         def _updateCombinations(value: bool):
             # updates dictionaries
             for segment in self._board.moves:
-                segmentIndex = self._board.tiles.index(segment)
+                segmentIndex = tiles.index(segment)
                 # tiles that give a win on the segment
                 winning = self._winningMoves(segment, value)
                 if len(winning) > 0:
-                    if (segmentIndex in winSegmentsAI or
-                       segmentIndex in winSegmentsOpponent):
+                    if (segmentIndex in gameWinSegmentsAI or
+                       segmentIndex in gameWinSegmentsFoe):
                         # insta win (take or block)
                         return [segmentIndex, choice(winning)]
                     # combinations of indexes that lead to a win in a segment
@@ -397,10 +399,14 @@ class AI(Player):
             # checks which index on the list won't allow the opponent to
             # secure / block another segment
             tile = None
-            for index in winningTiles:
-                if (index not in winSegmentsAI and
-                   index not in winSegmentsOpponent):
-                    tile = index
+            for segmentIndex in winningTiles:
+                segmentSecure = self._winningMoves(tiles[segmentIndex], self.value)
+                segmentSecure.extend(
+                    self._winningMoves(tiles[segmentIndex], not self.value)
+                )
+                if (len(segmentSecure) == 0 and
+                   tiles[segmentIndex] in self._board.moves):
+                    tile = segmentIndex
                     break
             return tile
 
@@ -413,18 +419,17 @@ class AI(Player):
             return [key, choice(pairs[key])]
 
         # segments that that lead to a general win
-        winSegmentsAI = self._winningMoves(self._board, self.value)
-        winSegmentsOpponent = self._winningMoves(self._board, not self.value)
+        gameWinSegmentsAI = self._winningMoves(self._board, self.value)
+        gameWinSegmentsFoe = self._winningMoves(self._board, not self.value)
         if forced is None:
             allWinPairs = {}
             bestWinPairs = {}
             win = _updateCombinations(self.value)
             if win is not None:
                 return win
-            for segment in winSegmentsOpponent:
+            for segment in gameWinSegmentsFoe:
                 # quick block on opponents insta win
-                block = self._winningMoves(self._board.tiles[segment],
-                                           not self.value)
+                block = self._winningMoves(tiles[segment], not self.value)
                 if len(block) > 0:
                     return [segment, choice(block)]
             if len(bestWinPairs) > 0:
@@ -443,10 +448,23 @@ class AI(Player):
                     # if any winning combination exists, choose it
                     return _choose(allWinPairs)
                 else:
-                    chosenSegment = choice(self._board.moves)
-                    return [chosenSegment, choice(chosenSegment.moves)]
+                    segmentIndexes = []
+                    for chosenSegment in self._board.moves:
+                        segmentIndex = tiles.index(chosenSegment)
+                        moveIndexes = [
+                            tiles[segmentIndex].tiles.index(move)
+                            for move in tiles[segmentIndex].moves
+                        ]
+                        index = _makeItHard(moveIndexes)
+                        if index is not None:
+                            return [chosenSegment, index]
+                        segmentIndexes.append(segmentIndex)
+                    segmentIndex = choice(segmentIndexes)
+                    tile = choice(tiles[segmentIndex].moves)
+                    tileIndex = tiles[segmentIndex].tiles.index(tile)
+                    return [segmentIndex, tileIndex]
         else:
-            segment = self._board.tiles[forced]
+            segment = tiles[forced]
             # gets a list of winning tiles for ai
             winningAI = self._winningMoves(segment, self.value)
             if len(winningAI) > 0:
@@ -455,15 +473,20 @@ class AI(Player):
                     # if none are found chooses a random winning tile
                     index = choice(winningAI)
             else:
-                winningOpponent = self._winningMoves(segment, not self.value)
-                if len(winningOpponent) > 0:
-                    index = _makeItHard(winningOpponent)
+                winningFoe = self._winningMoves(segment, not self.value)
+                if len(winningFoe) > 0:
+                    index = _makeItHard(winningFoe)
                     if index is None:
                         # if none are found chooses a random winning tile
-                        index = choice(winningOpponent)
+                        index = choice(winningFoe)
                 else:
-                    tile = choice(self._board.tiles[forced].moves)
-                    index = self._board.tiles[forced].tiles.index(tile)
+                    moveIndexes = [
+                        segment.tiles.index(move)
+                        for move in segment.moves
+                    ]
+                    index = _makeItHard(moveIndexes)
+                    if index is None:
+                        index = choice(moveIndexes)
             return [forced, index]
 
 
